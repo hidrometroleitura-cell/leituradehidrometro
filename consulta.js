@@ -68,7 +68,7 @@
       // 3. Fallback no armazenamento local (mesmo navegador ou ambiente de teste)
       try {
         const local = JSON.parse(localStorage.getItem('kr2melo.hidrometro.v1'));
-        const found = local?.blocks?.find(b => String(b.id) === String(blockId) && (!b.sindicoToken || String(b.sindicoToken) === String(token)));
+        const found = local?.blocks?.find(b => String(b.id) === String(blockId) && (b.sindicoToken && String(b.sindicoToken) === String(token)));
         if (found) {
           return {
             block_id: found.id,

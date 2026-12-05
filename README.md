@@ -1,36 +1,31 @@
-# KR2MELO 5.3.47
+# Atualizar para a versão 5.3.50
 
-Código-fonte do painel, Leitura in loco, consulta e portal do síndico. A atualização está descrita em ATUALIZAR-ESTA-VERSAO.md. O padrão permanente de entrega está em AGENTS.md.
+## Antes de começar
 
-## Estrutura
+Baixe um BKP do painel e guarde o arquivo usado na tentativa anterior. No celular, exporte também as leituras pendentes. Anote prédio, competência, quantidade de unidades e último consumo. Feche as outras abas antes da restauração.
 
-- index.html / app.js: painel.
-- mobile.html / mobile.js: Leitura in loco.
-- reading-average.js: histórico e médias por apartamento.
-- portal-sindico/: portal independente.
-- supabase/supabase-setup.sql: esquema do backend.
-- ServidorIniciador.cs: iniciador local para Windows.
-- tests/: testes automatizados com dados fictícios.
-- tools/package-release.py: gera o ZIP completo e as pastas Netlify, Supabase e GitHub.
+## Computador
 
-## Validar
+Extraia o ZIP completo em uma nova pasta e abra KR2MELO-v5.3.50-Offline.exe. Use o mesmo navegador e perfil do painel anterior. Confira a porta no endereço. Se a base habitual não aparecer, importe o JSON pelo botão Escolher arquivo BKP. No painel aberto, use Importar BKP para restaurar um arquivo comum. A base anterior fica em IndexedDB. A tela inicial permite baixá-la pelo botão Baixar base anterior à importação. A cópia é substituída na próxima importação sobre uma base existente.
 
-Com Node.js instalado, execute `node tests/test-reading-average.cjs`.
+O arquivo BKP-TOTAL com schema 2 inclui as chaves operacionais exportadas e as tabelas offline readingOps e snapshots. Abra-o na tela inicial em um perfil novo e vazio. A recuperação exige espaço para todos os registros. Conexão e login na nuvem devem ser configurados no perfil de destino. O arquivo comum recupera o cadastro, as leituras e o histórico presentes em state. Os dois arquivos têm finalidades diferentes.
 
-## Executável
+## Netlify e celular
 
-Compile ServidorIniciador.cs com o compilador C# do .NET Framework, referenciando System.Windows.Forms.dll e usando target:winexe. O nome de saída deve ser KR2MELO-v5.3.47-Offline.exe, na raiz do projeto. A versão compilada já está disponível no ZIP completo.
+Publique a pasta Netlify no site habitual e reabra o mesmo endereço. Feche as outras abas para que o armazenamento offline possa atualizar sua estrutura. No celular, importe o cadastro pelo fluxo habitual. Para transferir leituras pendentes, use o BKP móvel ou o código de leituras. Publicar os arquivos de interface e transferir leituras são operações independentes.
 
-## Gerar entregas
+## Supabase
 
-Com Python instalado e o executável compilado na raiz, execute:
+Esta versão dispensa migração SQL. Preserve o projeto e a configuração existentes. Para instalações novas, consulte as instruções da pasta Supabase.
 
-`python tools/package-release.py --source . --version 5.3.47 --destination ../KR2MELO-v5.3.47-Entregas`
+## GitHub
 
-O destino deve ser novo e ficar fora da pasta do código. A ferramenta também cria um ZIP para transportar as entregas preservando as pastas separadas.
+Copie os arquivos da pasta GitHub para os caminhos correspondentes do repositório. Confira as alterações em backup-storage.js, backup-validator.js, offline-start.js, app.js, mobile.js, sync.js, consulta.js, portal-sindico, páginas de entrada, cache offline, iniciador e empacotador. Execute os testes antes de publicar.
 
-## Publicação
+## Aprovação da atualização
 
-O netlify.toml aponta para a raiz estática, sem compilação. Para Supabase, use o SQL da subpasta supabase. A configuração pública existente de conexão é mantida em sync.js. Não publique BKPs, cobranças de moradores, senhas ou tokens.
+Confira a versão 5.3.50, restaure o arquivo e compare os dados anotados. Se houver aviso de armazenamento cheio, preserve o BKP e confira o espaço do perfil. No celular, confira uma transferência de teste. Antes de emitir cobranças em lote, compare uma prévia com o fechamento. Verifique o portal a partir do endereço publicado.
 
-Nenhum envio a GitHub, Netlify ou Supabase foi realizado pelo empacotador.
+## Retorno se necessário
+
+Exporte as alterações novas e mantenha os dois pacotes. Abra a versão 5.3.49 em perfil separado com o BKP comum. O banco offline local da versão nova usa esquema 2. Use o perfil anterior preservado ou um perfil separado ao voltar para a versão antiga. Reconcilie as leituras pendentes antes de retomar o trabalho.

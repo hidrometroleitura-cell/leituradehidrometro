@@ -1,8 +1,8 @@
 (() => {
   'use strict';
   const KEY = 'kr2melo.hidrometro.v1';
-  const APP_VERSION = '5.3.47';
-  const APP_UPDATED_AT = '10/11/2026';
+  const APP_VERSION = '5.3.50';
+  const APP_UPDATED_AT = '05/12/2026';
   const $ = (selector, parent = document) => parent.querySelector(selector);
   const monthFmt = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
   const n = value => Number(value) || 0;
@@ -116,7 +116,8 @@
   }
   function backupStateFromJson(raw) {
     const parsed = JSON.parse(raw);
-    const candidate = parsed?.state && Array.isArray(parsed.state.blocks) ? parsed.state : parsed;
+    if (parsed?.kind === 'KR2MELO_FULL_BROWSER_BACKUP') throw new Error('Recupere o BKP total na tela inicial do painel em um perfil novo.');
+    const candidate = window.KR2Backup.validate(parsed, true);
     if (!candidate || !Array.isArray(candidate.blocks)) throw new Error('invalid-backup');
     return { ...candidate, version: candidate.version || parsed.appVersion || parsed.version || APP_VERSION };
   }
@@ -214,8 +215,8 @@
       initIndexes();
       toast('BKP restaurado no celular.');
       render();
-    } catch {
-      toast('BKP invalido. Selecione um arquivo JSON do KR2MELO.', true);
+    } catch (e) {
+      toast(e.name === 'QuotaExceededError' ? 'Armazenamento cheio. Preserve o arquivo e confira o espaço do navegador.' : 'Falha na importação: ' + e.message, true);
     }
   }
   function currentBlock() { return state.blocks.find(block => block.id === state.selected) || state.blocks[blockIndex] || state.blocks[0] || null; }
@@ -1317,8 +1318,6 @@
 
 
   // ===================== KR2MELO v5.3.41 — Offline-first / IndexedDB / fila segura =====================
-  const OFFLINE_DB_V5332 = 'kr2melo-offline-v5332';
-  const OFFLINE_DB_VERSION_V5332 = 1;
   const OFFLINE_OP_STORE_V5332 = 'readingOps';
   const OFFLINE_SNAPSHOT_STORE_V5332 = 'snapshots';
   const CLOUD_READING_FIELDS_V5332 = ['current','m3','value','note','photo','mobileDone','mobileSavedAt','mobileReopened','readingType','operationalStatus','estimatedReason','changeLog'];
@@ -1327,23 +1326,7 @@
   function opIdV5332() {
     return `op-${Date.now()}-${Math.random().toString(16).slice(2)}-${Math.random().toString(16).slice(2)}`;
   }
-  function openOfflineDbV5332() {
-    return new Promise((resolve, reject) => {
-      if (!('indexedDB' in window)) return reject(new Error('IndexedDB indisponível neste navegador.'));
-      const req = indexedDB.open(OFFLINE_DB_V5332, OFFLINE_DB_VERSION_V5332);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(OFFLINE_OP_STORE_V5332)) {
-          const store = db.createObjectStore(OFFLINE_OP_STORE_V5332, { keyPath: 'id' });
-          store.createIndex('status', 'status', { unique: false });
-          store.createIndex('blockMonth', ['blockId','month'], { unique: false });
-        }
-        if (!db.objectStoreNames.contains(OFFLINE_SNAPSHOT_STORE_V5332)) db.createObjectStore(OFFLINE_SNAPSHOT_STORE_V5332, { keyPath: 'id' });
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error || new Error('Falha ao abrir armazenamento offline.'));
-    });
-  }
+  const openOfflineDbV5332 = () => window.KR2Storage.openOffline();
   async function idbPutV5332(storeName, value) {
     const db = await openOfflineDbV5332();
     try {

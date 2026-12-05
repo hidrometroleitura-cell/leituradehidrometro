@@ -2,7 +2,7 @@
   'use strict';
 
   const KEY = 'kr2melo.hidrometro.v1';
-  const APP_VERSION = '5.3.47';
+  const APP_VERSION = '5.3.50';
   const DEFAULT_TARIFF = { minimum: 80.84, minimumM3: 10, tier1: 8.37, tier1Limit: 20, tier2: 10.87, tier2Limit: 30 };
   const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   const monthFmt = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
@@ -738,24 +738,32 @@ Esta ação remove os apartamentos da competência atual. O histórico já fecha
     openModal(`<h2>Conferência da transferência móvel</h2><p>${result.accepted} leitura(s) recebida(s). ${result.skipped.length} pendência(s) foram preservadas no BKP original; guarde esse arquivo para revisão.</p><ul>${result.skipped.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`, 'Fechar');
   }
 
+  async function preserveBeforeImport() {
+    const before = JSON.stringify(state);
+    await window.KR2Storage.checkpoint(localStorage.getItem(KEY));
+    if (JSON.stringify(state) !== before) throw new Error('A base mudou durante a importação. Tente novamente.');
+    window.KR2DesktopSession?.assertCurrent();
+  }
+
   function importData(file) {
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
-        const parsed = JSON.parse(reader.result); const incoming = window.KR2Backup ? window.KR2Backup.validate(parsed, true) : (parsed.state || parsed);
+        const parsed = JSON.parse(reader.result); if (parsed.kind === 'KR2MELO_FULL_BROWSER_BACKUP') throw new Error('Abra o BKP total na tela inicial do painel com um perfil novo para recuperar a base e a fila offline.');
+        const incoming = window.KR2Backup ? window.KR2Backup.validate(parsed, true) : (parsed.state || parsed);
         if (!Array.isArray(incoming.blocks)) throw new Error('Formato inválido');
         if (parsed.source === 'mobile' || incoming.source === 'mobile') {
           reconcileNewerInLocoReadingsV5331();
           const result = mergeMobileBackupV5333(state, incoming);
           if (!result.accepted) { showMobileImportResultV5333(result); return; }
           if (!confirm(`Receber ${result.accepted} leitura(s) do celular?\n\nCadastros, pagamentos e valores do site serão preservados.\n${result.skipped.length} leitura(s) exigem revisão e permanecerão no arquivo original.`)) return;
-          localStorage.setItem(`${KEY}.beforeMobileImport.v5333`, JSON.stringify(state));
+          await preserveBeforeImport();
           const previous = state; state = result.state;
           if (!save('Leituras móveis recebidas no painel')) { state = previous; return; }
           render(); showMobileImportResultV5333(result); return;
         }
         if (!confirm('Restaurar este backup substituirá os dados atuais deste navegador. Continuar?')) return;
-        localStorage.setItem(`${KEY}.beforeRestore.v5333`, JSON.stringify(state));
+        await preserveBeforeImport();
         const previous = state; state = normalizeState(incoming);
         if (!save('Backup restaurado')) { state = previous; return; }
         render();
@@ -1312,7 +1320,7 @@ Esta ação remove os apartamentos da competência atual. O histórico já fecha
   function saveSnapshots(items) { try { localStorage.setItem(V51_SNAPSHOT_KEY, JSON.stringify(items.slice(0, 3))); return true; } catch { return false; } }
   function createSnapshot(label = 'Cópia local') { const snapshots = loadSnapshots(); snapshots.unshift({ id: uid(), at: new Date().toISOString(), label, state: deepClone(state) }); if (!saveSnapshots(snapshots)) return toast('Não foi possível guardar a cópia local. Use o backup JSON.', true); toast('Cópia local criada'); }
   function maybeWeeklySnapshot() { const latest = loadSnapshots()[0]; const week = 7 * 24 * 60 * 60 * 1000; if (!latest || Date.now() - new Date(latest.at).getTime() > week) createSnapshot('Cópia automática semanal'); }
-  function restoreSnapshot(id) { const item = loadSnapshots().find(snapshot => snapshot.id === id); if (!item) return toast('Cópia local não encontrada.', true); if (!confirm(`Restaurar a cópia de ${auditDate(item.at)}? Os dados atuais serão substituídos.`)) return; state = normalizeState(item.state); state.blocks.forEach(ensureV51); save('Cópia local restaurada'); render(); }
+  function restoreSnapshot(id) { const item = loadSnapshots().find(snapshot => snapshot.id === id); if (!item) return toast('Cópia local não encontrada.', true); if (!confirm(`Restaurar a cópia de ${auditDate(item.at)}? Os dados atuais serão substituídos.`)) return; const previous = state; state = normalizeState(item.state); state.blocks.forEach(ensureV51); if (!save('Cópia local restaurada')) { state = previous; return; } render(); }
 
   function exportHistoryTemplate() {
     const rows = [['Competência','Apt','Responsável','Leitura Anterior','Leitura Atual'], [shiftMonth(currentMonth(), -1),'01','Exemplo de morador',1000,1012]];
@@ -1887,7 +1895,7 @@ Esta ação remove os apartamentos da competência atual. O histórico já fecha
 
   // ===================== Impressão, recibos, observações e conflitos =====================
   const VERSION_LABEL = `v${APP_VERSION}`;
-  const APP_UPDATED_AT = '10/11/2026';
+  const APP_UPDATED_AT = '05/12/2026';
 
   function versionText(text = '') {
     return String(text).replace(/v5\.\d+(?:\.\d+)?/g, VERSION_LABEL);
@@ -1929,7 +1937,7 @@ Esta ação remove os apartamentos da competência atual. O histórico já fecha
     return [...global, ...individual].slice(0, 6);
   }
   function noteParagraphs(lines) {
-    return lines.length ? lines.map(note => `<p>${esc(note)}</p>`).join('') : '<p>Sem observações adicionais.</p>';
+    return lines.length ? lines.map((note, index) => `<p${Number.isInteger(lines.individualStart) && index >= lines.individualStart ? ' class="bill-note-individual"' : ''}>${esc(note)}</p>`).join('') : '<p>Sem observações adicionais.</p>';
   }
 
   const onesV53 = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
@@ -3968,7 +3976,9 @@ Esta ação remove os apartamentos da competência atual. O histórico já fecha
     const global = cleanNoteLines(billing?.notes, 4);
     const fine = n(unit?.billingFine) > 0 ? cleanNoteLines(`${unit.billingFineLabel || 'Multa/Outros'}${unit.billingFineNote ? `: ${unit.billingFineNote}` : ''}`, 2) : [];
     const individual = cleanNoteLines(unit?.billingNote, 3);
-    return [...global, ...fine, ...individual].slice(0, 7);
+    const lines = [...global, ...fine, ...individual].slice(0, 7);
+    lines.individualStart = global.length + fine.length;
+    return lines;
   };
 
   const billCopyV5328Base = billCopy;
@@ -4132,33 +4142,10 @@ Esta ação remove os apartamentos da competência atual. O histórico já fecha
     };
   }
 
-  async function readOfflineIndexedDbBackupV5332() {
-    if (!('indexedDB' in window)) return null;
-    return await new Promise(resolve => {
-      const request = indexedDB.open('kr2melo-offline-v5332');
-      request.onerror = () => resolve(null);
-      request.onsuccess = () => {
-        const db = request.result;
-        const names = Array.from(db.objectStoreNames || []);
-        if (!names.length) { db.close(); resolve({ database: 'kr2melo-offline-v5332', stores: {} }); return; }
-        const stores = {}; let pending = names.length;
-        names.forEach(name => {
-          try {
-            const tx = db.transaction(name, 'readonly');
-            const req = tx.objectStore(name).getAll();
-            req.onsuccess = () => { stores[name] = req.result || []; if (--pending === 0) { db.close(); resolve({ database: 'kr2melo-offline-v5332', stores }); } };
-            req.onerror = () => { stores[name] = []; if (--pending === 0) { db.close(); resolve({ database: 'kr2melo-offline-v5332', stores }); } };
-          } catch { stores[name] = []; if (--pending === 0) { db.close(); resolve({ database: 'kr2melo-offline-v5332', stores }); } }
-        });
-      };
-      request.onupgradeneeded = () => {};
-    });
-  }
-
   async function downloadFullBrowserBackupV5330() {
     const payload = fullBrowserBackupPayloadV5330();
     payload.schema = 2;
-    payload.offlineIndexedDB = await readOfflineIndexedDbBackupV5332();
+    payload.offlineIndexedDB = await window.KR2Storage.exportOffline();
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -4168,7 +4155,7 @@ Esta ação remove os apartamentos da competência atual. O histórico já fecha
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 3000);
-    localStorage.setItem(`${KEY}.lastBackupAt.v5317`, new Date().toISOString());
+    try { localStorage.setItem(`${KEY}.lastBackupAt.v5317`, new Date().toISOString()); } catch {}
     return payload;
   }
 
@@ -4199,7 +4186,7 @@ Esta ação remove os apartamentos da competência atual. O histórico já fecha
   function requestBrowserResetV5330() {
     openModal(`<h2>BKP total + reset seguro do navegador</h2><p>Use esta opção quando a interface ficar sobreposta, carregar uma versão antiga ou apresentar comportamento estranho.</p><div class="info-box"><strong>1.</strong> Primeiro será baixado automaticamente um <b>BKP total</b> do KR²MELO.</div><div class="info-box"><strong>2.</strong> Depois serão apagados somente cache, Service Worker e preferências temporárias da interface.</div><div class="info-box"><strong>3.</strong> Condomínios, leituras, histórico mensal, boletos, recibos e configurações principais permanecem no sistema.</div><div class="warning-box"><strong>Importante:</strong> sites não têm permissão para apagar o histórico geral de navegação do Chrome/Edge. Este botão reseta o armazenamento técnico do KR²MELO que pode manter arquivos antigos.</div><div class="field full"><label>Digite <strong>RESETAR NAVEGADOR</strong> para confirmar</label><input name="confirmation" autocomplete="off" required></div>`, 'Gerar BKP e resetar', async data => {
       if (String(data.confirmation || '').trim().toUpperCase() !== 'RESETAR NAVEGADOR') return toast('Confirmação incorreta. Nada foi alterado.', true);
-      await downloadFullBrowserBackupV5330();
+      try { await downloadFullBrowserBackupV5330(); } catch (e) { return toast("BKP total interrompido: " + e.message, true); }
       toast('BKP total baixado, incluindo a fila offline. Limpando cache do KR²MELO...');
       await new Promise(resolve => setTimeout(resolve, 900));
       await clearKr2BrowserRuntimeV5330();
@@ -4496,7 +4483,7 @@ Esta ação remove os apartamentos da competência atual. O histórico já fecha
   }
 
   function showImportReadingsCodeModalV5345() {
-    openModal(`<h2>Importar leituras do celular por código</h2><p>Cole o código gerado no celular no botão <b>Copiar código das leituras</b> (inicia com <code>KR2-LEITURAS-1:</code>).</p><textarea id="mobileReadingsCodeInput" rows="5" style="width:100%;font-size:12px;word-break:break-all" placeholder="KR2-LEITURAS-1:..."></textarea><div class="info-box">O painel mescla com segurança apenas as leituras mais recentes, preservando configurações e regras do condomínio.</div>`, 'Processar leituras', () => {
+    openModal(`<h2>Importar leituras do celular por código</h2><p>Cole o código gerado no celular no botão <b>Copiar código das leituras</b> (inicia com <code>KR2-LEITURAS-1:</code>).</p><textarea id="mobileReadingsCodeInput" rows="5" style="width:100%;font-size:12px;word-break:break-all" placeholder="KR2-LEITURAS-1:..."></textarea><div class="info-box">O painel mescla com segurança apenas as leituras mais recentes, preservando configurações e regras do condomínio.</div>`, 'Processar leituras', async () => {
       const raw = $('#mobileReadingsCodeInput')?.value || '';
       if (!raw.trim()) return toast('Cole o código antes de processar.', true);
       try {
@@ -4510,7 +4497,7 @@ Esta ação remove os apartamentos da competência atual. O histórico já fecha
           showMobileImportResultV5333(result);
           return;
         }
-        localStorage.setItem(`${KEY}.beforeMobileImport.v5333`, JSON.stringify(state));
+        await preserveBeforeImport();
         const beforeImport = state;
         state = result.state;
         if (!save('Leituras recebidas do celular por código')) { state = beforeImport; render(); return; }

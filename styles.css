@@ -1600,3 +1600,21 @@ main {padding-bottom:110px}
 .dashboard-workflow dl{margin:12px 0}.dashboard-workflow dl>div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:7px 0;font-size:12px}.dashboard-workflow dd{font-weight:800;margin:0}.dashboard-workflow .button-row{gap:7px}.dashboard-v545 button{font-size:11px}
 @media(max-width:1100px){.dashboard-v545{grid-template-columns:1fr 1fr}.dashboard-workflow{grid-column:1/-1}}
 @media(max-width:650px){.dashboard-v545{grid-template-columns:1fr}.dashboard-workflow{grid-column:auto}.dashboard-periods strong{font-size:23px}}
+
+/* v5.3.49: destaque exclusivo da observação individual no boleto. */
+.bill-copy .bill-notes p.bill-note-individual {
+  color:#d00000!important;
+  font-size:10px!important;
+  font-weight:800!important;
+  line-height:1.25!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  -webkit-print-color-adjust:exact!important;
+  print-color-adjust:exact!important;
+}
+.billing-unit-notes textarea[name^="billingNote_"],
+.adjustment-center textarea[data-rule-field="billingNote"] {
+  color:#d00000;
+  font-size:15px;
+  font-weight:700;
+}

@@ -9,14 +9,14 @@ using System.Threading;
 using System.Windows.Forms;
 using System.Reflection;
 [assembly: AssemblyTitle("KR2MELO Offline — Boletos do histórico")]
-[assembly: AssemblyVersion("5.3.47.0")]
-[assembly: AssemblyFileVersion("5.3.47.0")]
+[assembly: AssemblyVersion("5.3.50.0")]
+[assembly: AssemblyFileVersion("5.3.50.0")]
 class Iniciador {
  static readonly string Folder=AppDomain.CurrentDomain.BaseDirectory;
  static string Identity(){using(var hash=SHA256.Create()){
-  string text=Folder+"KR2MELO-launcher-5.3.47";
-  foreach(var name in new[]{"index.html","offline-start.js","backup-validator.js","history-bills.js","dashboard.js","reading-average.js","mobile.js","app.js","sync.js","financial.js","auditor.js"})text+=File.ReadAllText(Path.Combine(Folder,name));
-  return "KR2MELO-5.3.47:"+Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes(text)));
+  string text=Folder+"KR2MELO-launcher-5.3.50";
+  foreach(var name in new[]{"index.html","offline-start.js","backup-validator.js","backup-storage.js","history-bills.js","dashboard.js","reading-average.js","mobile.js","app.js","sync.js","financial.js","auditor.js"})text+=File.ReadAllText(Path.Combine(Folder,name));
+  return "KR2MELO-5.3.50:"+Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes(text)));
  }}
  static string Read(int port){var req=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:"+port+"/__kr2health");req.Proxy=null;req.Timeout=500;req.ReadWriteTimeout=500;
   using(var response=req.GetResponse())using(var reader=new StreamReader(response.GetResponseStream()))return reader.ReadToEnd();}
@@ -39,7 +39,7 @@ class Iniciador {
    if(path=="/")path="/index.html";
    string full=Path.GetFullPath(Path.Combine(Folder,path.TrimStart('/').Replace('/',Path.DirectorySeparatorChar)));
    string ext=Path.GetExtension(full).ToLowerInvariant();
-   string type=ext==".html"?"text/html; charset=utf-8":ext==".js"?"text/javascript; charset=utf-8":ext==".css"?"text/css; charset=utf-8":ext==".png"?"image/png":ext==".csv"?"text/csv; charset=utf-8":ext==".xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":ext==".webmanifest"?"application/manifest+json":"";
+   string type=ext==".html"?"text/html; charset=utf-8":ext==".js"?"text/javascript; charset=utf-8":ext==".css"?"text/css; charset=utf-8":ext==".jpg"?"image/jpeg":ext==".png"?"image/png":ext==".csv"?"text/csv; charset=utf-8":ext==".xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":ext==".webmanifest"?"application/manifest+json":"";
    if(!full.StartsWith(Folder,StringComparison.OrdinalIgnoreCase)||type==""||!File.Exists(full)){Respond(stream,404,"text/plain",new byte[0],head);return;}
    Respond(stream,200,type,File.ReadAllBytes(full),head);
   }
@@ -48,7 +48,7 @@ class Iniciador {
   string identity=Identity();server.Start();while(true){var client=server.AcceptTcpClient();ThreadPool.QueueUserWorkItem(_=>Handle(client,identity));}
  }catch{return 1;}finally{server.Stop();}}
  [STAThread]static int Main(string[] args){try{
-  foreach(var name in new[]{"index.html","offline-start.js","backup-validator.js","history-bills.js","dashboard.js","reading-average.js","mobile.js","app.js","sync.js","financial.js","auditor.js","styles.css"})if(!File.Exists(Path.Combine(Folder,name)))throw new Exception("Extraia todo o ZIP. Arquivo ausente: "+name);
+  foreach(var name in new[]{"index.html","offline-start.js","backup-validator.js","backup-storage.js","history-bills.js","dashboard.js","reading-average.js","mobile.js","app.js","sync.js","financial.js","auditor.js","styles.css"})if(!File.Exists(Path.Combine(Folder,name)))throw new Exception("Extraia todo o ZIP. Arquivo ausente: "+name);
   if(args.Length==2&&args[0]=="--serve-only")return Serve(int.Parse(args[1]));
   if(args.Length==1&&args[0]=="--self-test"){Identity();return 0;}
   string identity=Identity();int chosen=0;Process ownedServer=null;

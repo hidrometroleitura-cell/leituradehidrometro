@@ -147,7 +147,8 @@
       row = Array.isArray(data) ? data[0] : null;
     }
 
-    const updatedAt = row?.updated_at || stamp;
+    if (!row) throw syncConflict('A nuvem não confirmou a gravação. Atualize os dados e tente novamente.');
+    const updatedAt = row.updated_at || stamp;
     remoteRevision = updatedAt; revisionOwner = config.user.id;
     setConfig({ lastPushAt: now(), remoteUpdatedAt: updatedAt });
     dispatch('push', { updatedAt });
