@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const KEY = 'kr2melo.hidrometro.v1';
-  const APP_VERSION = '5.3.50';
+  const APP_VERSION = '5.3.51';
   const APP_UPDATED_AT = '05/12/2026';
   const $ = (selector, parent = document) => parent.querySelector(selector);
   const monthFmt = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
@@ -72,7 +72,7 @@
     }
     const key = 'kr2melo.mobileVersionSeen';
     localStorage.setItem(key, APP_VERSION);
-    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration?.().then(reg => reg?.update?.()).catch(() => {});
+
   }
   function cost(m3, tariff) {
     return KR2Money.water(m3, tariff);
@@ -187,6 +187,7 @@
       state = next;
       await settleReceivedOpsV538(next, await pendingOpsV5332());
       searchText = ''; initIndexes(); render();
+      window.dispatchEvent(new Event('kr2-field-cadastro'));
       toast('Cadastro atualizado; leituras locais pendentes preservadas.');
     } catch (error) { toast(error.message || 'Falha ao baixar. Dados locais preservados.', true); }
     finally { mobilePullRunningV538 = false; }
@@ -213,6 +214,7 @@
       // Leituras móveis usam exclusivamente a fila por unidade; nunca enviam cadastro inteiro.
       searchText = '';
       initIndexes();
+      window.dispatchEvent(new Event('kr2-field-cadastro'));
       toast('BKP restaurado no celular.');
       render();
     } catch (e) {
@@ -1409,7 +1411,7 @@
     unit.mobileSyncConflict = null;
     persistStateDirectV5332();
     render();
-    if (!syncRunningV5332 && navigator.onLine && window.KR2Sync?.connected?.()) processOfflineQueueV5332();
+
     return op;
   }
   function fieldsDifferV5332(a = {}, b = {}) {
@@ -1462,7 +1464,7 @@
   }
   async function processOfflineQueueV5332(options = {}) {
     if (syncRunningV5332) return;
-    if (!navigator.onLine || !window.KR2Sync?.connected?.()) { render(); return; }
+    if (!navigator.onLine || !window.KR2Sync?.connected?.()) return toast('Conecte-se para enviar as leituras. A fila está neste aparelho.', true);
     syncRunningV5332 = true;
     try {
       await ensureLocalQueueV5333();
@@ -1537,9 +1539,8 @@
     const synced = units.filter(u => u.mobileDone && u.mobileSyncStatus === 'synced').length;
     const pending = units.filter(u => u.mobileDone && ['local','pending','syncing'].includes(u.mobileSyncStatus)).length;
     const conflicts = units.filter(u => u.mobileSyncStatus === 'conflict').length;
-    const online = navigator.onLine;
     const cloud = Boolean(window.KR2Sync?.connected?.());
-    return `<section class="card offline-first-v5332"><div class="offline-first-head"><div><strong>Proteção offline-first</strong><small>IndexedDB + diário local + fila de sincronização</small></div><span class="pill ${conflicts ? 'danger' : (online ? 'ok' : 'warn')}">${conflicts ? 'Conflito' : (online ? 'Online' : 'Sem internet')}</span></div><div class="offline-first-stats"><span><b>${synced}</b><small>Sincronizados</small></span><span><b>${pending}</b><small>Seguros no celular</small></span><span><b>${conflicts}</b><small>Conflitos</small></span></div><div class="row"><button class="secondary" id="syncQueueNowV5332" type="button" ${!cloud ? 'disabled' : ''}>↻ Sincronizar agora</button><small>${cloud ? 'Nuvem conectada' : 'Conecte o Supabase no painel para sincronizar entre celular e computador'}</small></div></section>`;
+    return `<section class="card offline-first-v5332"><div class="offline-first-head"><div><strong>Proteção offline-first</strong><small>IndexedDB + diário local + fila de sincronização</small></div><span class="pill ${conflicts ? 'danger' : 'ok'}">${conflicts ? 'Conflito' : 'Fila local'}</span></div><div class="offline-first-stats"><span><b>${synced}</b><small>Sincronizados</small></span><span><b>${pending}</b><small>Seguros no celular</small></span><span><b>${conflicts}</b><small>Conflitos</small></span></div><div class="row"><button class="secondary" id="syncQueueNowV5332" type="button" ${!cloud ? 'disabled' : ''}>↻ Sincronizar agora</button><small>${cloud ? 'Nuvem conectada' : 'Conecte o Supabase no painel para sincronizar entre celular e computador'}</small></div></section>`;
   }
   const renderV5332Base = render;
   render = function() {
@@ -1619,10 +1620,9 @@
     return result;
   };
 
-  window.addEventListener('online', async () => { toast('Internet disponível. Atualizando cadastro e sincronização…'); if (window.KR2Sync?.connected?.()) await syncMobilePull(); await processOfflineQueueV5332(); });
-  window.addEventListener('offline', () => { toast('Sem internet. As leituras continuarão salvas no celular.'); render(); });
-  document.addEventListener('kr2sync:session', async () => { await syncMobilePull(); await processOfflineQueueV5332(); });
-  document.addEventListener('kr2sync:push', () => render());
+  window.addEventListener('online', () => toast('Conexão disponível. Use Sincronizar agora quando terminar.'));
+  window.addEventListener('offline', () => toast('Sem internet. Continue salvando as leituras neste celular.'));
+  document.addEventListener('kr2sync:push', () => { if (!readingDirty) render(); });
   async function ensureLocalQueueV5333() {
     const ops = await pendingOpsV5332();
     for (const block of state.blocks) for (const unit of block.units) {
@@ -1644,24 +1644,11 @@
       for (const block of state.blocks) for (const unit of block.units) {
         if (unit.mobileDone && unit.mobileSyncStatus !== 'synced' && !ops.some(op => String(op.blockId) === String(block.id) && String(op.month) === String(block.month) && String(op.unitId) === String(unit.id))) await queueUnitForCloudV5332(block.id, unit.id);
       }
-      render(); await processOfflineQueueV5332();
+      if (!readingDirty) render();
     } catch (error) { toast('Não foi possível recuperar a fila offline. Preserve um BKP antes de continuar.', true); }
   }
   setTimeout(restoreOfflineQueueV5333, 900);
 
-  async function bootstrapCloudMobile() {
-    if (!window.KR2Sync?.connected?.() || readingDirty) return;
-    if (state.blocks.length) { await syncMobilePull(); return; }
-    try {
-      const remote = await window.KR2Sync.pullState();
-      if (remote && Array.isArray(remote.blocks) && remote.blocks.length) {
-        state = remote;
-        localStorage.setItem(KEY, JSON.stringify(state));
-        initIndexes();
-        render();
-      }
-    } catch {}
-  }
   function decodeMobileCodeV539(code) {
     if(!String(code).trim().startsWith('KR2-CADASTRO-1:'))throw new Error('Código inválido. Copie o código completo gerado no painel.');
     const bytes=Uint8Array.from(atob(String(code).trim().slice('KR2-CADASTRO-1:'.length)),c=>c.charCodeAt(0));
@@ -1678,14 +1665,16 @@
   };
 
   recoverMobileJournalV5331();
-  initIndexes(); render(); checkVersionNotice(); bootstrapCloudMobile();
+  initIndexes(); render(); checkVersionNotice();
   $('#mobileImportInput')?.addEventListener('change', importMobileBackup);
   $('#mobileCameraInput')?.addEventListener('change', event => {
     handlePhotoSelected(event.target.files?.[0]);
     event.target.value = '';
   });
   const backLink = $('#backSystemLink');
+  try { localStorage.setItem('kr2melo.resumeField','1'); } catch {}
   if (backLink) {
+    backLink.addEventListener('click', () => { try { localStorage.removeItem('kr2melo.resumeField'); } catch {} });
     const session = sessionStorage.getItem('kr2melo.desktop.session') || localStorage.getItem('kr2melo.desktop.activeSession');
     if (session) backLink.href = `index.html?session=${encodeURIComponent(session)}`;
   }
@@ -1706,6 +1695,4 @@
       setState: s => { state = normalizeMobileState(s); }
     };
   }
-  const isDesktopSession = Boolean(window.KR2DesktopSession || sessionStorage.getItem('kr2melo.desktop.session') || localStorage.getItem('kr2melo.desktop.activeSession'));
-  if (!isDesktopSession && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

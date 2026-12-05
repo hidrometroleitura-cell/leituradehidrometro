@@ -5,18 +5,19 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
   <meta name="theme-color" content="#111111">
   <meta name="description" content="KR²MELO Mobile · Leitura de hidrômetros em campo.">
-  <title>KR²MELO Mobile · Leitura in loco v5.3.50</title>
-  <link rel="manifest" href="manifest.webmanifest">
+  <title>KR²MELO Mobile · Leitura in loco v5.3.51</title>
+  <link rel="manifest" href="mobile.webmanifest">
   <link rel="icon" href="assets/logo.png">
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
   <header class="m-top">
     <img src="assets/logo.png" alt="KR²MELO">
-    <div class="m-title"><strong>KR²MELO Mobile</strong><small>v5.3.50 · Atualizado em 05/12/2026</small></div>
+    <div class="m-title"><strong>KR²MELO Mobile</strong><small>v5.3.51 · Atualizado em 05/12/2026</small></div>
     <a class="back-system" id="backSystemLink" href="index.html" aria-label="Voltar para o sistema">← <span>Voltar</span></a>
   </header>
-  <main id="mobileApp"></main>
+  <section class="card field-status" aria-label="Módulo offline"><strong>Leitura offline</strong> · <span id="fieldConnection"></span><p id="fieldStatus" role="status">Verificando disponibilidade…</p><button id="fieldRetry" type="button" class="secondary" hidden>Verificar</button></section>
+  <main id="mobileApp"><p>Carregando as leituras deste celular…</p></main>
   <input type="file" id="mobileImportInput" accept="application/json,.json" hidden>
   <input type="file" id="mobileCameraInput" accept="image/*" capture="environment" hidden>
   <div id="fieldModal" class="field-modal" hidden></div>
@@ -27,5 +28,6 @@
   <script src="backup-validator.js"></script>
   <script src="backup-storage.js"></script>
   <script src="mobile.js"></script>
+  <script src="field-offline.js"></script>
 </body>
 </html>

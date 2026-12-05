@@ -2,7 +2,14 @@
   'use strict';
   const key = 'kr2melo.hidrometro.v1', activeKey = 'kr2melo.desktop.activeSession';
   const sessionKey = 'kr2melo.desktop.session', readyKey = 'kr2melo.desktop.ready';
-  const APP_VERSION = '5.3.50', APP_UPDATED_AT = '05/12/2026';
+  const APP_VERSION = '5.3.51', APP_UPDATED_AT = '05/12/2026';
+  const entry = new URL(location.href);
+  try {
+    if (!entry.search && !entry.hash && localStorage.getItem('kr2melo.resumeField') === '1') {
+      location.replace(new URL('mobile.html', entry).href);
+      return;
+    }
+  } catch {}
   const shell = document.querySelector('.app-shell');
   shell.hidden = true;
   const panel = document.createElement('main');
@@ -13,6 +20,7 @@
       <span>Última atualização: <b>${APP_UPDATED_AT}</b></span>
     </div>
     <h1>Iniciar o painel</h1>
+    <p><a class="secondary" href="mobile.html">Abrir leitura offline do celular</a></p>
     <p id="startupStatus" role="status">Preparando a abertura.</p>
     <p>Escolha um BKP completo do painel ou continue com os dados já salvos neste navegador. Ao encerrar, baixe um BKP atualizado.</p>
     <label for="startupFile">Escolher arquivo BKP</label>
